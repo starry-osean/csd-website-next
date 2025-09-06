@@ -118,11 +118,11 @@ function showContent(index: number) {
   box.forEach((_, i) => {
     if (i !== index) {
       document.querySelector(`.items:nth-child(${i+1}) `)?.classList.remove('active');
-      document.querySelector(`.items:nth-child(${i+1}) `)?.classList.remove('active');
+      document.querySelector(`.items:nth-child(${i+1}) .content`)?.classList.remove('active');
     }
   });
   document.querySelector(`.items:nth-child(${index+1})`)?.classList.add('active');
-  document.querySelector(`.items:nth-child(${index+1})`)?.classList.add('active');
+  document.querySelector(`.items:nth-child(${index+1}) .content`)?.classList.add('active');
 
 }
 </script>
