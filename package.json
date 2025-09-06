@@ -10,7 +10,7 @@
     "@hcaptcha/types": "^1.0.3",
     "@nuxtjs/tailwindcss": "^6.8.0",
     "nuxt": "^3.6.5",
-    "nuxt-lottie": "^1.0.3",
+    "nuxt-lottie": "^1.0.5",
     "prettier-plugin-tailwindcss": "^0.4.1",
     "sass": "^1.90.0"
   },
