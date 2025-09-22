@@ -38,7 +38,8 @@ const importFn = () => import('~/assets/json/creative.json')
     <HeroText
       class="mt-6 sm:mt-0"
       title="一群充满创造力的人"
-      content="软件部汇聚了一群精通技术又充满创造力的人，他们在自己专注的方向上大放异彩。"
+      style="font-size: 25px;"
+      content="软件部汇聚了一群精通技术又充满创造力的成员。他们不仅在自己专注的方向上大放异彩，更将极客精神融入到日常工作中。他们热衷于分享技术心得，组织技术交流会，鼓励团队成员不断学习和进步。每个成员都是极客精神的传承者，用智慧和热情点亮技术的星空。"
     />
   </SectionContainer>
 </template>
