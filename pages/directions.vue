@@ -2,11 +2,16 @@
 import { CustomPageMeta, NavigationTheme } from '~~/types'
 import { ref, onMounted, onUnmounted } from 'vue'
 
-const active = ref<number | null>(null)
 const activeHover = ref<number | null>(null)
-const activeRotation = ref<number | null>(null)
-const current_p = ref<number | null>(null)
+const currentIndex = ref<number>(0)
+const autoRotating = ref<boolean>(true)
+const isHovering = ref<boolean>(false)
 const textContainer = ref<HTMLElement | null>(null)
+const shellVisible = ref<boolean>(false)
+
+// 新增：记录是否手动点击过
+const isManualClick = ref<boolean>(false)
+let autoRotateTimeout: ReturnType<typeof setTimeout> | null = null
 
 definePageMeta({
   title: '方向',
@@ -27,13 +32,13 @@ const directions = [
     name: '游戏开发',
     desc: '在这个组里，你将学习如何运用引擎进行游戏开发。你可以学习游戏引擎开发/复刻自己心仪游戏，参加很多游戏设计比赛，制作独立游戏，去 BAT 大厂制作游戏。',
   },
-   {
-    color: 'red',
-    titleColor: 'text-red-600',
-    icon: 'ai',
-    iconColor: 'bg-red-600',
-    name: '人工智能',
-    desc: '学习自然语言处理(NLP)、计算机视觉(OpenCV，Object detection，Image segmentation，Matting)等方向。在这里有学长们引导你入门人工智能技术，动手实践人工智能demo。',
+  {
+    color: 'blue',
+    titleColor: 'text-blue-600',
+    icon: 'web',
+    iconColor: 'bg-blue-600',
+    name: 'Web 开发',
+    desc: 'Web 应用遍布于我们的生活当中，是目前火热的学习方向。在这里你可以跟随经验丰富的前辈们学习前后端开发，并有机会组成一个团队承接企业项目、比赛项目。',
   },
   {
     color: 'green',
@@ -44,71 +49,131 @@ const directions = [
     desc: '精通移动设备的应用开发，具有很强的实用性。在这里，你可以学到主流的移动开发技术并用来解决很多日常需求，快来一起开发你的专属应用，一起把技术装进口袋吧。',
   },
   {
-    color: 'blue',
-    titleColor: 'text-blue-600',
-    icon: 'web',
-    iconColor: 'bg-blue-600',
-    name: 'Web 开发',
-    desc: 'Web 应用遍布于我们的生活当中，是目前火热的学习方向。在这里你可以跟随经验丰富的前辈们学习前后端开发，并有机会组成一个团队承接企业项目、比赛项目。',
-  },
+    color: 'red',
+    titleColor: 'text-red-600',
+    icon: 'ai',
+    iconColor: 'bg-red-600',
+    name: '人工智能',
+    desc: '学习自然语言处理(NLP)、计算机视觉(OpenCV，Object detection，Image segmentation，Matting)等方向。在这里有学长们引导你入门人工智能技术，动手实践人工智能demo。',
+  }
 ]
-const box=[
+const box = [
   {
     name: '游戏开发',
-    desc: '19级<br>学长A-金山<br>学长B-过了字节最后去腾讯<br>学长C-中科大 <br>20级<br>学长A-金山<br>学长B腾<br>学长C-cetv（希沃白板的股东公司）<br>学长D-重庆大学。',
-    src: '/img/background.png'
-  },{
+    desc: '19级<br>学长A-金山<br>学长B-过了字节最后去腾讯<br>学长C-中科大 <br>20级<br>学长A-金山<br>学长B腾<br>学长C-cetv（希沃白板的股东公司）<br>学长D-重庆大学',
+    src: '/group/game.png'
+  }, {
     name: 'Web 开发',
     desc: '21级<br>学长A-快手,网易实习最后去北京深势科技<br>学长B-anker（安克创新） <br>学长C-浙大、参加腾讯犀牛鸟计划浑元模型<br>学姐A-去哪儿<br>学长D-anker。',
-    src: '/img/background1.jpg'
-  },{
+    src: '/group/web.png'
+  }, {
     name: '移动开发',
     desc: '22级<br>学长A-中国东信。<br>学长B-字节.<br>学长C-anker实习。<br>学姐A-七牛云+保研ing。<br>学姐B-推免in。',
-    src: '/img/background3.jpg'
-  },{
+    src: '/group/mobile.png'
+  }, {
     name: '人工智能',
     desc: '23级<br>学长A-百度实习。<br>学长B-金山实习。<br>学长C-自变量offer+腾讯offer。<br>24级<br>学姐A-腾讯犀牛鸟开源项目。',
-    src: '/img/background4.jpg'
+    src: '/group/ai.png'
   }
 ]
 const contentRef = ref<HTMLElement | null>(null)
 let animationFrameId: number | null = null
+let autoRotateInterval: ReturnType<typeof setInterval> | null = null
+
+// 重启自动旋转
+function restartAutoRotate() {
+  // 清除旧的定时器
+  if (autoRotateInterval) {
+    clearInterval(autoRotateInterval);
+    autoRotateInterval = null;
+  }
+  // 延迟重新开始自动旋转
+  if (autoRotateTimeout) {
+    clearTimeout(autoRotateTimeout);
+  }
+  autoRotateTimeout = setTimeout(() => {
+    autoRotating.value = true;
+    isManualClick.value = false;
+    // 重新启动定时器
+    if (autoRotateInterval) {
+      clearInterval(autoRotateInterval);
+    }
+    autoRotateInterval = setInterval(() => {
+      if (autoRotating.value && !isHovering.value) {
+        currentIndex.value = (currentIndex.value + 1) % box.length;
+        activeHover.value = currentIndex.value;
+      }
+    }, 3000);
+  }, 5000);
+}
+
 onMounted(() => {
   displayTextAnimation(directions.map(dir => dir.name));
+  // 延迟显示 shell，带模糊淡入效果
+  setTimeout(() => {
+    shellVisible.value = true
+  }, 100)
 });
 
 function displayTextAnimation(texts: string[]) {
-  let index = 0;
-  function animate() {
-    activeRotation.value = index;
-   activeHover.value=  activeRotation.value 
-    index = (index + 1) % texts.length; 
-    setTimeout(animate, 5000); 
-    console.log(activeRotation.value);
-    console.log(activeHover.value);
-    console.log(activeRotation.value);
-    
-  }
-  animate(); 
-
-  
+  autoRotateInterval = setInterval(() => {
+    if (autoRotating.value && !isHovering.value && !isManualClick.value) {
+      currentIndex.value = (currentIndex.value + 1) % texts.length;
+      activeHover.value = currentIndex.value;
+    }
+  }, 5000);
 }
-function next() {
-  if (activeHover.value === null) {
-    activeHover.value = directions.length - 1;
-  } else {
-    activeHover.value = (activeHover.value + 1) % directions.length;
+
+onUnmounted(() => {
+  if (autoRotateInterval) {
+    clearInterval(autoRotateInterval);
   }
-  activeRotation.value = activeHover.value;
+  if (animationFrameId) {
+    cancelAnimationFrame(animationFrameId);
+  }
+  if (autoRotateTimeout) {
+    clearTimeout(autoRotateTimeout);
+  }
+});
+
+function next() {
+  currentIndex.value = (currentIndex.value + 1) % box.length;
+  activeHover.value = currentIndex.value;
+  autoRotating.value = false;
+  isManualClick.value = true;
+  // 3秒后重新开启自动旋转
+  restartAutoRotate();
 }
 
 function pre() {
-  if (activeHover.value === null) {
-    activeHover.value = 0;
+  currentIndex.value = (currentIndex.value - 1 + box.length) % box.length;
+  activeHover.value = currentIndex.value;
+  autoRotating.value = false;
+  isManualClick.value = true;
+  // 重新开启自动旋转
+  restartAutoRotate();
+}
+
+// Hover 时旋转到对应卡片
+function handleMouseEnter(index: number) {
+  isHovering.value = true;
+  activeHover.value = index;
+  // 暂停自动旋转
+  autoRotating.value = false;
+  // 旋转到对应的卡片
+  currentIndex.value = index;
+}
+
+function handleMouseLeave() {
+  isHovering.value = false;
+  activeHover.value = currentIndex.value;
+  // 恢复自动旋转（如果没有手动点击过）
+  if (!isManualClick.value) {
+    autoRotating.value = true;
   } else {
-    activeHover.value = (activeHover.value - 1 + directions.length) % directions.length;
+    // 如果手动点击过，重启自动旋转
+    restartAutoRotate();
   }
-  activeRotation.value = activeHover.value;
 }
 </script>
 
@@ -145,50 +210,67 @@ function pre() {
           /><span class="font-semibold">{{ dir.name }}</span>
         </h3>
         <p class="text-gray-600">{{ dir.desc }}</p>
-        <!-- <button 
-            :class="[`bg-${dir.color}-600`, `hover:bg-${dir.color}-700`]"
-            class=" px-3 py-2 rounded-lg">了解更多</button> -->
       </div>
     </div>
-    <div class="shell">
+
+    <div class="shell" :class="{ 'shell-visible': shellVisible }">
       <div>
-        <svg t="1757778428715" class="icon" viewBox="0 0 1068 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="9213" width="3em" height="3em"  style=" position:absolute;left: -10em;top: -8em;"><path d="M553.2394 778.224h-0.05c-7.99 0-16.092-0.08-24.08-0.231-139.472-2.679-270.492-28.227-368.938-71.938C55.6134 659.625-1.2666 597.068 0.0224 529.92c1.252-65.252 57.605-124.407 158.69-166.561 94.734-39.506 220.97-61.264 355.443-61.264 7.972 0 16.073 0.077 24.073 0.226 139.475 2.673 270.495 28.221 368.947 71.943 104.553 46.43 161.437 108.98 160.144 176.124-1.248 65.262-57.613 124.412-158.693 166.567-94.715 39.508-220.944 61.269-355.386 61.269m-39.085-431.16c-128.673 0-248.76 20.528-338.137 57.802C93.6154 439.232 45.8614 485.124 44.9814 530.786c-0.904 47.198 47.734 96.106 133.445 134.166 93.081 41.336 217.934 65.515 351.543 68.075 7.702 0.152 15.512 0.224 23.224 0.224h0.046c128.648 0 248.713-20.528 338.087-57.796 82.392-34.364 130.153-80.26 131.03-125.926 0.906-47.205-47.732-96.111-133.44-134.162-93.09-41.346-217.94-65.518-351.546-68.08a1224.355 1224.355 0 0 0-23.214-0.223" p-id="9214" fill="#7dc5eb"></path><path d="M756.9434 1005.515c-59.176 0-131.026-32.34-207.793-93.514-75.843-60.441-149.83-143.674-213.94-240.688-76.91-116.372-130.195-238.778-150.027-344.65-21.076-112.447-1.83-194.769 54.203-231.8C259.5284 81.556 283.4234 74.8 310.3924 74.8c59.177 0 131.035 32.332 207.792 93.514 75.848 60.446 149.832 143.676 213.941 240.694 76.904 116.374 130.182 238.765 150.027 344.642 21.07 112.456 1.82 194.771-54.209 231.803-20.144 13.311-44.028 20.062-71 20.062M310.3934 119.77c-18.002 0-33.549 4.246-46.209 12.614-39.39 26.032-52.073 93.829-34.802 186 18.758 100.116 69.668 216.65 143.35 328.13 61.543 93.136 132.243 172.772 204.446 230.318 67.73 53.982 131.58 83.713 179.766 83.713 18 0 33.55-4.247 46.205-12.606 39.388-26.034 52.08-93.831 34.798-186.008-18.754-100.11-69.662-216.642-143.339-328.127-61.548-93.135-132.243-172.777-204.45-230.319-67.738-53.98-131.576-83.715-179.766-83.715" p-id="9215" fill="#7dc5eb"></path><path d="M336.2474 1022.571c-21.815 0-41.914-4.884-59.874-14.774-58.847-32.38-84.69-112.869-72.783-226.66 11.211-107.126 54.414-233.438 121.658-355.652C398.6414 292.103 493.0914 178.773 584.3814 114.555c10.16-7.147 24.19-4.707 31.334 5.448 7.145 10.163 4.707 24.185-5.456 31.332-85.885 60.418-175.404 168.245-245.604 295.836-64.417 117.082-105.735 237.347-116.342 338.652-9.757 93.266 8.37 159.819 49.734 182.574 41.363 22.758 107.278 2.454 180.845-55.713 79.893-63.172 159.371-162.448 223.786-279.529 70.2-127.587 113.367-260.914 118.428-365.804 0.605-12.404 11.138-21.978 23.546-21.378 12.402 0.6 21.976 11.14 21.38 23.544-5.38 111.497-50.557 251.94-123.949 385.319-67.24 122.217-150.808 226.318-235.3 293.128-62.346 49.294-120.885 74.607-170.536 74.607" p-id="9216" fill="#7dc5eb"></path><path d="M655.3074 113.592c0 29.6 12.182 59.013 33.111 79.95 20.93 20.929 50.348 33.11 79.952 33.11 29.602 0 59.014-12.181 79.945-33.11 20.934-20.937 33.112-50.352 33.112-79.95 0-29.602-12.178-59.021-33.112-79.95C827.3854 12.717 797.9724 0.528 768.3714 0.528c-29.604 0-59.023 12.189-79.952 33.112-20.93 20.93-33.11 50.349-33.11 79.95" p-id="9217" fill="#7dc5eb"></path></svg>
+        <svg t="1757778428715" class="icon" viewBox="0 0 1068 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="9213" width="3em" height="3em" style="position:absolute;left: -10em;top: -8em;"><path d="M553.2394 778.224h-0.05c-7.99 0-16.092-0.08-24.08-0.231-139.472-2.679-270.492-28.227-368.938-71.938C55.6134 659.625-1.2666 597.068 0.0224 529.92c1.252-65.252 57.605-124.407 158.69-166.561 94.734-39.506 220.97-61.264 355.443-61.264 7.972 0 16.073 0.077 24.073 0.226 139.475 2.673 270.495 28.221 368.947 71.943 104.553 46.43 161.437 108.98 160.144 176.124-1.248 65.262-57.613 124.412-158.693 166.567-94.715 39.508-220.944 61.269-355.386 61.269m-39.085-431.16c-128.673 0-248.76 20.528-338.137 57.802C93.6154 439.232 45.8614 485.124 44.9814 530.786c-0.904 47.198 47.734 96.106 133.445 134.166 93.081 41.336 217.934 65.515 351.543 68.075 7.702 0.152 15.512 0.224 23.224 0.224h0.046c128.648 0 248.713-20.528 338.087-57.796 82.392-34.364 130.153-80.26 131.03-125.926 0.906-47.205-47.732-96.111-133.44-134.162-93.09-41.346-217.94-65.518-351.546-68.08a1224.355 1224.355 0 0 0-23.214-0.223" p-id="9214" fill="#7dc5eb"></path><path d="M756.9434 1005.515c-59.176 0-131.026-32.34-207.793-93.514-75.843-60.441-149.83-143.674-213.94-240.688-76.91-116.372-130.195-238.778-150.027-344.65-21.076-112.447-1.83-194.769 54.203-231.8C259.5284 81.556 283.4234 74.8 310.3924 74.8c59.177 0 131.035 32.332 207.792 93.514 75.848 60.446 149.832 143.676 213.941 240.694 76.904 116.374 130.182 238.765 150.027 344.642 21.07 112.456 1.82 194.771-54.209 231.803-20.144 13.311-44.028 20.062-71 20.062M310.3934 119.77c-18.002 0-33.549 4.246-46.209 12.614-39.39 26.032-52.073 93.829-34.802 186 18.758 100.116 69.668 216.65 143.35 328.13 61.543 93.136 132.243 172.772 204.446 230.318 67.73 53.982 131.58 83.713 179.766 83.713 18 0 33.55-4.247 46.205-12.606 39.388-26.034 52.08-93.831 34.798-186.008-18.754-100.11-69.662-216.642-143.339-328.127-61.548-93.135-132.243-172.777-204.45-230.319-67.738-53.98-131.576-83.715-179.766-83.715" p-id="9215" fill="#7dc5eb"></path><path d="M336.2474 1022.571c-21.815 0-41.914-4.884-59.874-14.774-58.847-32.38-84.69-112.869-72.783-226.66 11.211-107.126 54.414-233.438 121.658-355.652C398.6414 292.103 493.0914 178.773 584.3814 114.555c10.16-7.147 24.19-4.707 31.334 5.448 7.145 10.163 4.707 24.185-5.456 31.332-85.885 60.418-175.404 168.245-245.604 295.836-64.417 117.082-105.735 237.347-116.342 338.652-9.757 93.266 8.37 159.819 49.734 182.574 41.363 22.758 107.278 2.454 180.845-55.713 79.893-63.172 159.371-162.448 223.786-279.529 70.2-127.587 113.367-260.914 118.428-365.804 0.605-12.404 11.138-21.978 23.546-21.378 12.402 0.6 21.976 11.14 21.38 23.544-5.38 111.497-50.557 251.94-123.949 385.319-67.24 122.217-150.808 226.318-235.3 293.128-62.346 49.294-120.885 74.607-170.536 74.607" p-id="9216" fill="#7dc5eb"></path><path d="M655.3074 113.592c0 29.6 12.182 59.013 33.111 79.95 20.93 20.929 50.348 33.11 79.952 33.11 29.602 0 59.014-12.181 79.945-33.11 20.934-20.937 33.112-50.352 33.112-79.95 0-29.602-12.178-59.021-33.112-79.95C827.3854 12.717 797.9724 0.528 768.3714 0.528c-29.604 0-59.023 12.189-79.952 33.112-20.93 20.93-33.11 50.349-33.11 79.95" p-id="9217" fill="#7dc5eb"></path></svg>
         <h3>部门去向</h3>
       </div>
-      <div class="content" ref="contentRef"  :style="{ transform: `rotateY(${activeRotation !== null ? activeRotation * 90 : 0}deg)` }">
+      <div class="content" ref="contentRef" :style="{ transform: `rotateY(-${currentIndex * 90}deg)` }">
         <div
           v-for="(dir, i) in box"
           :key="i"
           class="item"
-          @mouseenter="activeHover  = i"
-          @mouseleave="activeRotation = null"
+          @mouseenter="handleMouseEnter(i)"
+          @mouseleave="handleMouseLeave"
         >
-        <div class="text-center text-white text-2xl " style="writing-mode: vertical-rl;">{{ dir.name }}</div>
+          <div class="item-text" :class="{ 'show-text': activeHover === i }" style="writing-mode: vertical-rl;"></div>
+          <img :src="dir.src" alt="group" class="object-cover">
+        </div>
       </div>
+      <div class="left" @click="next">❮</div>
+      <div class="right" @click="pre">❯</div>
     </div>
-        <div class="left" @click="pre"  >❮</div>
-        <div class="right" @click="next"  >❯</div>
-     </div>
-  <transition name="fade" mode="out-in">
-      <div v-if="activeHover !== null || activeRotation !== null" class="info-panel">
-        <p v-html=" activeHover !== null ? box[activeHover].desc: box[activeRotation].desc"></p>
+
+    <transition name="fade" mode="out-in">
+      <div v-if="activeHover !== null" class="info-panel glass-card" >
+        <div class="bottom-glow"></div>
+        <div class="info-content">
+          <div class="info-header">
+            <span class="info-title">{{ box[activeHover].name }}</span>
+            <span class="info-badge">去向</span>
+          </div>
+          <div class="info-divider"></div>
+          <p class="info-desc" v-html="box[activeHover].desc"></p>
+        </div>
       </div>
     </transition>
-  
-</div>
+  </div>
 </template>
 
 <style scoped lang="scss">
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400  ;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+/* ========== 3D 轮播样式 ========== */
 .shell {
-  width: 17em;
-  height:17em;
+  width: 14em;
+  height: 18em;
   position: relative;
   perspective: 62em;
   margin-top: 8em;
   transform-origin: center center;
   transform: translateX(10em) translateY(8em);
   z-index: 999;
+  opacity: 0;
+  filter: blur(10px);
+  transition: opacity 0.8s ease-out, filter 0.8s ease-out;
+
+  &.shell-visible {
+    opacity: 1;
+    filter: blur(0);
+  }
 
   .content {
     display: flex;
@@ -198,8 +280,8 @@ function pre() {
     transform-style: preserve-3d;
     transition: 0.5s;
     margin-left: 0.5em;
-    margin-top: 8em;
     z-index: 999;
+
     .item {
       width: 100%;
       height: 100%;
@@ -208,34 +290,63 @@ function pre() {
       background-size: cover;
       border-radius: 6px;
       cursor: pointer;
-      -webkit-box-reflect: below 1.5em -webkit-linear-gradient(transparent 50%, rgba(255, 255, 255, 0.3));
+      -webkit-box-reflect: below 3em -webkit-linear-gradient(transparent 80%, rgba(255, 255, 255, 0.3));
       animation-play-state: paused;
       display: flex;
       justify-content: center;
       align-items: center;
-      background: linear-gradient(180deg,     #F0FFFF    , #004C8C); 
-      font-family:'Times New Roman', Times, serif;
+      background: linear-gradient(180deg, #F0FFFF, #004C8C);
+      font-family: 'Times New Roman', Times, serif;
       transform-style: preserve-3d;
-      margin-top: 3em;
       z-index: 999;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 6px;
+      }
     }
   }
 }
+
 .item:hover {
   filter: drop-shadow(0 0 2em white);
 }
+
+.item-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 2em;
+  font-weight: 700;
+  color: white;
+  text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.item:hover .item-text,
+.item-text.show-text {
+  opacity: 1;
+}
+
 .item:nth-child(1) {
-  transform: rotateY(0deg) translateZ(15em);
+  transform: rotateY(0deg) translateZ(12em);
 }
 .item:nth-child(2) {
-  transform: rotateY(270deg) translateZ(15em);
+  transform: rotateY(90deg) translateZ(12em);
 }
 .item:nth-child(3) {
-  transform: rotateY(180deg) translateZ(15em);
+  transform: rotateY(180deg) translateZ(12em);
 }
 .item:nth-child(4) {
-  transform: rotateY(90deg) translateZ(15em);
+  transform: rotateY(270deg) translateZ(12em);
 }
+
 @keyframes rotate {
   0% {
     transform: rotateY(0deg);
@@ -244,75 +355,39 @@ function pre() {
     transform: rotateY(360deg);
   }
 }
+
 .content:hover {
   animation-play-state: paused;
 }
-.info-panel {
-  margin-top: -5em;
-  width: 32em;
-  height: 18em;
-  background: #192B52;
-  animation: sweep 1.2s ease-out infinite;
-  color: #fff;
-  border-radius: 8px;
-  margin-left: 42em;
-  text-align: left;
-  background-size: 200% 100%;
-  p{
-    font-size: 1.7em;
-    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-    background: linear-gradient(90deg, white, #1E90FF, #00FFFF);
-    background-size: 200% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: flow 3s linear infinite;
-  }
-}
-@keyframes sweep {
-  0% {
-    background-position: 150% 0;
-  }
-  100% {
-    background-position: -50% 0;
-  }
-}
-@keyframes flow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-.left,.right{
-   display: flex;
-   font-size: 4em;
-   height: 1em;
-   width: 1em;
-   cursor: pointer;
-}
-.left{
-    margin-left: -3em;
-    margin-top: -2em;
+
+.left,
+.right {
+  display: flex;
+  font-size: 4em;
+  height: 1em;
+  width: 1em;
+  cursor: pointer;
+  color: white;
+  position: absolute;
+  z-index: 1000;
+  text-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+  transition: transform 0.2s ease;
 
 }
-.right{
-    margin-left: 7em;
-    margin-top: -1em;
+
+.left {
+  left: -2.5em;
+  top: 50%;
+  transform: translateY(-50%);
 }
-.shell h3{
+
+.right {
+  right: -3em;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.shell h3 {
   position: absolute;
   left: -3.2em;
   top: -4em;
@@ -320,6 +395,271 @@ function pre() {
   color: white;
   font-weight: 900;
   filter: drop-shadow(0 0 1em white);
+  z-index: 1000;
+}
+
+.shell .icon {
+  position: absolute;
+  left: -10em;
+  top: -8em;
+  z-index: 1000;
+}
+
+/* ========== 玻璃拟态信息面板 ========== */
+.info-panel {
+  width: 520px;
+  min-height: 280px;
+  border-radius: 32px;
+  background: rgba(140, 170, 210, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 2px solid rgba(239, 241, 243, 0.45);
+  box-shadow:
+    0 0 22px rgba(241, 242, 243, 0.35),
+    inset 0 0 20px rgba(170, 220, 255, 0.12);
+  position: relative;
+  padding: 40px 44px;
+  box-sizing: border-box;
+  overflow: hidden;
+  transform: translateY(-10em) translateX(40em);
+  transition: all 0.4s ease;
+
+  // 顶部光晕
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 220px;
+    height: 8px;
+    background: radial-gradient(ellipse, rgba(160, 220, 255, 0.7) 0%, transparent 70%);
+  }
+
+  .bottom-glow {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 260px;
+    height: 10px;
+    background: radial-gradient(ellipse, rgba(130, 210, 255, 0.65) 0%, transparent 70%);
+  }
+}
+
+.info-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.info-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.info-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 0 20px rgba(100, 200, 255, 0.3);
+  letter-spacing: 1px;
+}
+
+.info-badge {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(100, 200, 255, 0.2);
+  border: 1px solid rgba(180, 225, 255, 0.3);
+  border-radius: 20px;
+  padding: 2px 16px;
+  letter-spacing: 2px;
+}
+
+.info-divider {
+  width: 60px;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(100, 200, 255, 0.8), transparent);
+  border-radius: 4px;
+  margin-bottom: 18px;
+}
+
+.info-desc {
+  font-size: 19px;
+  line-height: 1.9;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(135deg, #ffffff 30%, #7ec8f0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ========== 过渡动画 ========== */
+.fade-enter-active {
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+.fade-leave-active {
+  transition: all 0.3s cubic-bezier(0.55, 0.085, 0.68, 0.53);
+}
+.fade-enter-from {
+  opacity: 0;
+  transform: translateY(16px) scale(0.96);
+}
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.96);
+}
+
+/* ========== 响应式适配 ========== */
+@media (max-width: 1024px) {
+  .info-panel {
+    width: 400px;
+    min-height: 220px;
+    padding: 30px 32px;
+    margin-left: 30em;
+    margin-top: -3em;
+  }
+  .info-title {
+    font-size: 22px;
+  }
+  .info-desc {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .shell {
+    transform: translateX(5em) translateY(8em);
+  }
+}
+
+@media (max-width: 768px) {
+  .info-panel {
+    width: 90%;
+    min-height: 180px;
+    padding: 24px 28px;
+    margin-left: 0;
+    margin-top: 2em;
+    border-radius: 24px;
+  }
+  .info-title {
+    font-size: 20px;
+  }
+  .info-desc {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .info-badge {
+    font-size: 12px;
+    padding: 1px 12px;
+  }
+  .shell {
+    width: 14em;
+    height: 14em;
+    transform: translateX(2em) translateY(6em);
+    margin-top: 4em;
+
+    .content .item {
+      margin-top: 3em;
+    }
+  }
+  .item:nth-child(1) {
+    transform: rotateY(0deg) translateZ(12em);
+  }
+  .item:nth-child(2) {
+    transform: rotateY(270deg) translateZ(12em);
+  }
+  .item:nth-child(3) {
+    transform: rotateY(180deg) translateZ(12em);
+  }
+  .item:nth-child(4) {
+    transform: rotateY(90deg) translateZ(12em);
+  }
+  .left,
+  .right {
+    font-size: 3em;
+  }
+  .left {
+    left: -0.8em;
+  }
+  .right {
+    right: -0.8em;
+  }
+  .shell h3 {
+    font-size: 1.5em;
+    left: -2.5em;
+    top: -3em;
+  }
+}
+
+@media (max-width: 480px) {
+  .info-panel {
+    min-height: 160px;
+    padding: 18px 20px;
+    border-radius: 20px;
+  }
+  .info-title {
+    font-size: 17px;
+  }
+  .info-desc {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .info-badge {
+    font-size: 10px;
+    padding: 1px 10px;
+  }
+  .info-divider {
+    width: 40px;
+    height: 2px;
+    margin-bottom: 12px;
+  }
+  .info-header {
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .shell {
+    width: 12em;
+    height: 12em;
+    transform: translateX(1em) translateY(4em);
+    margin-top: 3em;
+
+    .content .item {
+      margin-top: 2.5em;
+    }
+  }
+  .item:nth-child(1) {
+    transform: rotateY(0deg) translateZ(10em);
+  }
+  .item:nth-child(2) {
+    transform: rotateY(270deg) translateZ(10em);
+  }
+  .item:nth-child(3) {
+    transform: rotateY(180deg) translateZ(10em);
+  }
+  .item:nth-child(4) {
+    transform: rotateY(90deg) translateZ(10em);
+  }
+  .left,
+  .right {
+    font-size: 2.5em;
+  }
+  .left {
+    left: -0.6em;
+  }
+  .right {
+    right: -0.6em;
+  }
+  .shell h3 {
+    font-size: 1.2em;
+    left: -2em;
+    top: -2.5em;
+  }
 }
 </style>
-
