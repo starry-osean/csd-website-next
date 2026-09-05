@@ -24,7 +24,7 @@ const importFn = () => import('~/assets/json/blogging.json')
     />
     <HeroText
       title="一个自由的技术社团"
-      content="在这里，你能接触到各种各样的前沿技术。我们奉行自由的极客精神，这种精神鼓励你打破常规，勇敢地追求自己的兴趣。你可以学习任何你想学习的东西，无论是人工智能,还是web开发;无论是安卓开发,还是游戏开发。这里没有限制，只有无限的可能，你可以学习任何你想学习的东西。"
+      content="在这里，你能接触到各种各样的前沿技术。我们奉承自由的极客精神，你可以学习任何你想学习的东西。"
       style="font-size: 25px"
       />
     <div class="relative flex-1 mt-16 sm:mt-24">
