@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { QQ_GROUP_LINK, csdWebsites, friendLinks, csdLocation } from '~~/common'
+import { QQ_GROUP_LINK, QQ_PD_LINK,csdWebsites, friendLinks, csdLocation } from '~~/common'
 
 const props = defineProps<{
   textStyle?: `text-${string}`
@@ -31,7 +31,15 @@ const { textStyle, bgStyle } = props
             class="underline"
             :href="QQ_GROUP_LINK"
             target="_blank"
-            >578500354</a
+            >1043801494</a
+          >
+        </li>
+        <li>
+          频道号：<a
+            class="underline"
+            :href="QQ_PD_LINK"
+            target="_blank"
+            >pd19387324</a
           >
         </li>
         <li>线下地址：<a v-for="(link, title) in csdLocation"

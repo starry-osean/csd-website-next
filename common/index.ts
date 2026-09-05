@@ -1,5 +1,7 @@
 export const QQ_GROUP_LINK =
-  'https://qm.qq.com/q/vUVkmH3bgs'
+  'https://qm.qq.com/q/TSCBgjdAWu'
+export const QQ_PD_LINK=
+  'https://pd.qq.com/s/7feqorgxc'
 
 export const csdWebsites = {
   '软件部 OJ': 'https://oj.dsstudio.tech/problem',
