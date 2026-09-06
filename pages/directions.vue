@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { CustomPageMeta, NavigationTheme } from '~~/types'
 import { ref, onMounted, onUnmounted } from 'vue'
+
 const currentIndex = ref<number>(0)
 const autoRotating = ref<boolean>(true)
 const isHovering = ref<boolean>(false)
 const textContainer = ref<HTMLElement | null>(null)
 const shellVisible = ref<boolean>(false)
-
-// 新增：记录是否手动点击过
 const isManualClick = ref<boolean>(false)
 let autoRotateTimeout: ReturnType<typeof setTimeout> | null = null
 const activeHover = ref<number>(0)
+
+// 手风琴展开的卡片索引
+const expandedIndex = ref<number>(0)
+
 definePageMeta({
   title: '方向',
   layout: 'page',
@@ -55,6 +58,7 @@ const directions = [
     desc: '学习自然语言处理(NLP)、计算机视觉(OpenCV，Object detection，Image segmentation，Matting)等方向。在这里有学长们引导你入门人工智能技术，动手实践人工智能demo。',
   }
 ]
+
 const box = [
   {
     name: '游戏开发',
@@ -74,25 +78,22 @@ const box = [
     src: '/group/ai.png'
   }
 ]
+
 const contentRef = ref<HTMLElement | null>(null)
 let animationFrameId: number | null = null
 let autoRotateInterval: ReturnType<typeof setInterval> | null = null
 
-// 重启自动旋转
 function restartAutoRotate() {
-  // 清除旧的定时器
   if (autoRotateInterval) {
     clearInterval(autoRotateInterval);
     autoRotateInterval = null;
   }
-  // 延迟重新开始自动旋转
   if (autoRotateTimeout) {
     clearTimeout(autoRotateTimeout);
   }
   autoRotateTimeout = setTimeout(() => {
     autoRotating.value = true;
     isManualClick.value = false;
-    // 重新启动定时器
     if (autoRotateInterval) {
       clearInterval(autoRotateInterval);
     }
@@ -107,10 +108,9 @@ function restartAutoRotate() {
 
 onMounted(() => {
   displayTextAnimation(directions.map(dir => dir.name));
-  // 延迟显示 shell，带模糊淡入效果
   setTimeout(() => {
     shellVisible.value = true
-  },50)
+  }, 50)
 });
 
 function displayTextAnimation(texts: string[]) {
@@ -139,7 +139,6 @@ function next() {
   activeHover.value = currentIndex.value;
   autoRotating.value = false;
   isManualClick.value = true;
-  // 3秒后重新开启自动旋转
   restartAutoRotate();
 }
 
@@ -148,36 +147,44 @@ function pre() {
   activeHover.value = currentIndex.value;
   autoRotating.value = false;
   isManualClick.value = true;
-  // 重新开启自动旋转
   restartAutoRotate();
 }
 
-// Hover 时旋转到对应卡片
 function handleMouseEnter(index: number) {
   isHovering.value = true;
   activeHover.value = index;
-  // 暂停自动旋转
   autoRotating.value = false;
-  // 旋转到对应的卡片
   currentIndex.value = index;
 }
 
 function handleMouseLeave() {
   isHovering.value = false;
   activeHover.value = currentIndex.value;
-  // 恢复自动旋转（如果没有手动点击过）
   if (!isManualClick.value) {
     autoRotating.value = true;
   } else {
-    // 如果手动点击过，重启自动旋转
     restartAutoRotate();
   }
+}
+
+// 手风琴：点击切换展开
+function toggleAccordion(index: number) {
+  expandedIndex.value = expandedIndex.value === index ? -1 : index
+}
+
+// 手风琴：hover 展开
+function handleCardHover(index: number) {
+  expandedIndex.value = index
+}
+
+function handleCardLeave() {
+  // 不自动收起，保持当前展开状态
 }
 </script>
 
 <template>
-  <div >
-    <div class="flex mb-4 text-white" >
+  <div>
+    <div class="flex mb-4 text-white">
       <div class="flex flex-col justify-center space-y-4">
         <h1 class="font-semibold text-shadow-md text-2xl">方向介绍</h1>
         <p class="text-shadow-sm">
@@ -192,32 +199,63 @@ function handleMouseLeave() {
       />
     </div>
 
-    <div class="grid sm:grid-cols-2 gap-4">
+    <!-- 手风琴卡片 -->
+    <div class="accordion-container">
       <div
-        v-for="dir in directions"
+        v-for="(dir, index) in directions"
         :key="dir.name"
-        class="rounded-3xl bg-white space-y-4 p-8"
+        class="accordion-item"
+        :class="{
+          'accordion-expanded': expandedIndex === index,
+        }"
+        @mouseenter="handleCardHover(index)"
+        @mouseleave="handleCardLeave"
+        @click="toggleAccordion(index)"
       >
-        <h3
-          :class="dir.titleColor"
-          class="text-xl"
-        >
-          <span
-            class="text-white iconfont p-2 rounded-full mr-2 font-normal"
-            :class="['icon-' + dir.icon, `bg-${dir.color}-600`]"
-          /><span class="font-semibold">{{ dir.name }}</span>
-        </h3>
-        <p class="text-gray-600">{{ dir.desc }}</p>
-        <!-- <button 
-            :class="[`bg-${dir.color}-600`, `hover:bg-${dir.color}-700`]"
-            class=" px-3 py-2 rounded-lg">了解更多</button> -->
+        <!-- 头部 -->
+        <div class="accordion-header">
+          <div class="header-left">
+            <span
+              class="text-white iconfont p-2 rounded-full mr-2 font-normal"
+              :class="['icon-' + dir.icon, `bg-${dir.color}-600`]"
+            />
+            <span class="font-semibold accordion-name" :class="dir.titleColor">
+              {{ dir.name }}
+            </span>
+          </div>
+          <span class="accordion-arrow" :class="{ 'arrow-rotated': expandedIndex === index }">
+            ▶
+          </span>
+        </div>
+
+        <!-- 预览文字（始终显示，展开时隐藏） -->
+        <p class="accordion-preview" :class="{ 'preview-hidden': expandedIndex === index }">
+          {{ dir.desc.slice(0, 36) }}{{ dir.desc.length > 36 ? '...' : '' }}
+        </p>
+
+        <!-- 完整描述（展开时显示） -->
+        <div class="accordion-body">
+          <p class="accordion-desc">{{ dir.desc }}</p>
+          <!-- <span class="accordion-tag" :class="`bg-${dir.color}-100 text-${dir.color}-700`">
+            了解更多 →
+          </span> -->
+        </div>
+
+        <!-- 底部装饰条 -->
+        <div class="accordion-bar" :class="`bg-${dir.color}-500`"></div>
       </div>
     </div>
-    <div style="min-height: 28em;margin-bottom: 8em; ">
 
+    <!-- 部门去向 3D 轮播 -->
+    <div style="min-height: 28em; margin-bottom: 8em;">
       <div class="shell" :class="{ 'shell-visible': shellVisible }">
-        <div>
-          <svg t="1757778428715" class="icon" viewBox="0 0 1068 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="9213" width="3em" height="3em" style="position:absolute;left: -10em;top: -8em;"><path d="M553.2394 778.224h-0.05c-7.99 0-16.092-0.08-24.08-0.231-139.472-2.679-270.492-28.227-368.938-71.938C55.6134 659.625-1.2666 597.068 0.0224 529.92c1.252-65.252 57.605-124.407 158.69-166.561 94.734-39.506 220.97-61.264 355.443-61.264 7.972 0 16.073 0.077 24.073 0.226 139.475 2.673 270.495 28.221 368.947 71.943 104.553 46.43 161.437 108.98 160.144 176.124-1.248 65.262-57.613 124.412-158.693 166.567-94.715 39.508-220.944 61.269-355.386 61.269m-39.085-431.16c-128.673 0-248.76 20.528-338.137 57.802C93.6154 439.232 45.8614 485.124 44.9814 530.786c-0.904 47.198 47.734 96.106 133.445 134.166 93.081 41.336 217.934 65.515 351.543 68.075 7.702 0.152 15.512 0.224 23.224 0.224h0.046c128.648 0 248.713-20.528 338.087-57.796 82.392-34.364 130.153-80.26 131.03-125.926 0.906-47.205-47.732-96.111-133.44-134.162-93.09-41.346-217.94-65.518-351.546-68.08a1224.355 1224.355 0 0 0-23.214-0.223" p-id="9214" fill="#7dc5eb"></path><path d="M756.9434 1005.515c-59.176 0-131.026-32.34-207.793-93.514-75.843-60.441-149.83-143.674-213.94-240.688-76.91-116.372-130.195-238.778-150.027-344.65-21.076-112.447-1.83-194.769 54.203-231.8C259.5284 81.556 283.4234 74.8 310.3924 74.8c59.177 0 131.035 32.332 207.792 93.514 75.848 60.446 149.832 143.676 213.941 240.694 76.904 116.374 130.182 238.765 150.027 344.642 21.07 112.456 1.82 194.771-54.209 231.803-20.144 13.311-44.028 20.062-71 20.062M310.3934 119.77c-18.002 0-33.549 4.246-46.209 12.614-39.39 26.032-52.073 93.829-34.802 186 18.758 100.116 69.668 216.65 143.35 328.13 61.543 93.136 132.243 172.772 204.446 230.318 67.73 53.982 131.58 83.713 179.766 83.713 18 0 33.55-4.247 46.205-12.606 39.388-26.034 52.08-93.831 34.798-186.008-18.754-100.11-69.662-216.642-143.339-328.127-61.548-93.135-132.243-172.777-204.45-230.319-67.738-53.98-131.576-83.715-179.766-83.715" p-id="9215" fill="#7dc5eb"></path><path d="M336.2474 1022.571c-21.815 0-41.914-4.884-59.874-14.774-58.847-32.38-84.69-112.869-72.783-226.66 11.211-107.126 54.414-233.438 121.658-355.652C398.6414 292.103 493.0914 178.773 584.3814 114.555c10.16-7.147 24.19-4.707 31.334 5.448 7.145 10.163 4.707 24.185-5.456 31.332-85.885 60.418-175.404 168.245-245.604 295.836-64.417 117.082-105.735 237.347-116.342 338.652-9.757 93.266 8.37 159.819 49.734 182.574 41.363 22.758 107.278 2.454 180.845-55.713 79.893-63.172 159.371-162.448 223.786-279.529 70.2-127.587 113.367-260.914 118.428-365.804 0.605-12.404 11.138-21.978 23.546-21.378 12.402 0.6 21.976 11.14 21.38 23.544-5.38 111.497-50.557 251.94-123.949 385.319-67.24 122.217-150.808 226.318-235.3 293.128-62.346 49.294-120.885 74.607-170.536 74.607" p-id="9216" fill="#7dc5eb"></path><path d="M655.3074 113.592c0 29.6 12.182 59.013 33.111 79.95 20.93 20.929 50.348 33.11 79.952 33.11 29.602 0 59.014-12.181 79.945-33.11 20.934-20.937 33.112-50.352 33.112-79.95 0-29.602-12.178-59.021-33.112-79.95C827.3854 12.717 797.9724 0.528 768.3714 0.528c-29.604 0-59.023 12.189-79.952 33.112-20.93 20.93-33.11 50.349-33.11 79.95" p-id="9217" fill="#7dc5eb"></path></svg>
+        <div >
+          <svg t="1757778428715" class="icon" viewBox="0 0 1068 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="9213" width="3em" height="3em" style="position:absolute;left: -10em;top: -8em;">
+            <path d="M553.2394 778.224h-0.05c-7.99 0-16.092-0.08-24.08-0.231-139.472-2.679-270.492-28.227-368.938-71.938C55.6134 659.625-1.2666 597.068 0.0224 529.92c1.252-65.252 57.605-124.407 158.69-166.561 94.734-39.506 220.97-61.264 355.443-61.264 7.972 0 16.073 0.077 24.073 0.226 139.475 2.673 270.495 28.221 368.947 71.943 104.553 46.43 161.437 108.98 160.144 176.124-1.248 65.262-57.613 124.412-158.693 166.567-94.715 39.508-220.944 61.269-355.386 61.269m-39.085-431.16c-128.673 0-248.76 20.528-338.137 57.802C93.6154 439.232 45.8614 485.124 44.9814 530.786c-0.904 47.198 47.734 96.106 133.445 134.166 93.081 41.336 217.934 65.515 351.543 68.075 7.702 0.152 15.512 0.224 23.224 0.224h0.046c128.648 0 248.713-20.528 338.087-57.796 82.392-34.364 130.153-80.26 131.03-125.926 0.906-47.205-47.732-96.111-133.44-134.162-93.09-41.346-217.94-65.518-351.546-68.08a1224.355 1224.355 0 0 0-23.214-0.223" p-id="9214" fill="#7dc5eb"></path>
+            <path d="M756.9434 1005.515c-59.176 0-131.026-32.34-207.793-93.514-75.843-60.441-149.83-143.674-213.94-240.688-76.91-116.372-130.195-238.778-150.027-344.65-21.076-112.447-1.83-194.769 54.203-231.8C259.5284 81.556 283.4234 74.8 310.3924 74.8c59.177 0 131.035 32.332 207.792 93.514 75.848 60.446 149.832 143.676 213.941 240.694 76.904 116.374 130.182 238.765 150.027 344.642 21.07 112.456 1.82 194.771-54.209 231.803-20.144 13.311-44.028 20.062-71 20.062M310.3934 119.77c-18.002 0-33.549 4.246-46.209 12.614-39.39 26.032-52.073 93.829-34.802 186 18.758 100.116 69.668 216.65 143.35 328.13 61.543 93.136 132.243 172.772 204.446 230.318 67.73 53.982 131.58 83.713 179.766 83.713 18 0 33.55-4.247 46.205-12.606 39.388-26.034 52.08-93.831 34.798-186.008-18.754-100.11-69.662-216.642-143.339-328.127-61.548-93.135-132.243-172.777-204.45-230.319-67.738-53.98-131.576-83.715-179.766-83.715" p-id="9215" fill="#7dc5eb"></path>
+            <path d="M336.2474 1022.571c-21.815 0-41.914-4.884-59.874-14.774-58.847-32.38-84.69-112.869-72.783-226.66 11.211-107.126 54.414-233.438 121.658-355.652C398.6414 292.103 493.0914 178.773 584.3814 114.555c10.16-7.147 24.19-4.707 31.334 5.448 7.145 10.163 4.707 24.185-5.456 31.332-85.885 60.418-175.404 168.245-245.604 295.836-64.417 117.082-105.735 237.347-116.342 338.652-9.757 93.266 8.37 159.819 49.734 182.574 41.363 22.758 107.278 2.454 180.845-55.713 79.893-63.172 159.371-162.448 223.786-279.529 70.2-127.587 113.367-260.914 118.428-365.804 0.605-12.404 11.138-21.978 23.546-21.378 12.402 0.6 21.976 11.14 21.38 23.544-5.38 111.497-50.557 251.94-123.949 385.319-67.24 122.217-150.808 226.318-235.3 293.128-62.346 49.294-120.885 74.607-170.536 74.607" p-id="9216" fill="#7dc5eb"></path>
+            <path d="M655.3074 113.592c0 29.6 12.182 59.013 33.111 79.95 20.93 20.929 50.348 33.11 79.952 33.11 29.602 0 59.014-12.181 79.945-33.11 20.934-20.937 33.112-50.352 33.112-79.95 0-29.602-12.178-59.021-33.112-79.95C827.3854 12.717 797.9724 0.528 768.3714 0.528c-29.604 0-59.023 12.189-79.952 33.112-20.93 20.93-33.11 50.349-33.11 79.95" p-id="9217" fill="#7dc5eb"></path>
+          </svg>
           <h3>部门去向</h3>
         </div>
         <div class="content" ref="contentRef" :style="{ transform: `rotateY(-${currentIndex * 90}deg)` }">
@@ -233,11 +271,11 @@ function handleMouseLeave() {
           </div>
         </div>
         <div class="left" @click="pre">❮</div>
-        <div class="right" @click=" next">❯</div>
+        <div class="right" @click="next">❯</div>
       </div>
 
       <transition name="fade" mode="out-in">
-        <div v-if="activeHover !== null" class="info-panel glass-card" >
+        <div v-if="activeHover !== null" class="info-panel glass-card">
           <div class="bottom-glow"></div>
           <div class="info-content">
             <div class="info-header">
@@ -255,6 +293,205 @@ function handleMouseLeave() {
 
 <style scoped lang="scss">
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+/* ========== 手风琴样式 ========== */
+.accordion-container {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 40px;
+  min-height: 400px;
+}
+
+.accordion-item {
+  flex: 1;
+  min-width: 80px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 24px 20px 16px;
+  cursor: pointer;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  box-shadow: 
+    0 4px 16px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  flex-direction: column;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle at 30% 20%, rgba(255,255,255,0.4) 0%, transparent 60%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+
+  &:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
+    border-color: rgba(255, 255, 255, 0.8);
+
+    &::before {
+      opacity: 1;
+    }
+  }
+
+  &.accordion-expanded {
+    flex: 3.5;
+    min-width: 180px;
+    background: rgba(255, 255, 255, 0.98);
+    border-color: rgba(100, 180, 255, 0.35);
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.10);
+
+    .accordion-body {
+      max-height: 300px;
+      opacity: 1;
+      transform: translateY(0);
+      margin-top: 12px;
+    }
+
+    .accordion-arrow {
+      transform: rotate(90deg);
+      color: #3b82f6;
+    }
+
+    .accordion-preview {
+      opacity: 0;
+      max-height: 0;
+      margin: 0;
+    }
+
+    .accordion-bar {
+      width: 100%;
+      opacity: 1;
+    }
+  }
+}
+
+.accordion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.accordion-name {
+  font-size: 19px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: font-size 0.3s ease;
+}
+
+.accordion-expanded .accordion-name {
+  font-size: 20px;
+}
+
+.accordion-arrow {
+  font-size: 12px;
+  color: #cbd5e1;
+  transition: all 0.4s ease;
+  flex-shrink: 0;
+
+  &.arrow-rotated {
+    transform: rotate(90deg);
+    color: #3b82f6;
+  }
+}
+
+.accordion-preview {
+  font-size: 20px;
+  color: #94a3b8;
+  line-height: 1.5;
+  margin-top: 12px;
+  transition: all 0.4s ease;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+
+  &.preview-hidden {
+    opacity: 0;
+    max-height: 0;
+    margin: 0;
+  }
+}
+
+.accordion-body {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  transform: translateY(-8px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.accordion-desc {
+  font-size: 20px;
+  line-height: 1.8;
+  color: #334155;
+  flex: 1;
+}
+
+.accordion-tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 16px;
+  border-radius: 20px;
+  align-self: flex-start;
+  opacity: 0.8;
+  transition: all 0.3s ease;
+}
+
+.accordion-item:hover .accordion-tag {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.accordion-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  width: 30%;
+  border-radius: 0 4px 0 0;
+  transition: all 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+  opacity: 0.6;
+}
+
+/* ========== 颜色工具类 ========== */
+.bg-yellow-100 { background: #fef3c7; }
+.text-yellow-700 { color: #b45309; }
+.bg-yellow-500 { background: #eab308; }
+
+.bg-blue-100 { background: #dbeafe; }
+.text-blue-700 { color: #1d4ed8; }
+.bg-blue-500 { background: #3b82f6; }
+
+.bg-green-100 { background: #d1fae5; }
+.text-green-700 { color: #047857; }
+.bg-green-500 { background: #22c55e; }
+
+.bg-red-100 { background: #fee2e2; }
+.text-red-700 { color: #b91c1c; }
+.bg-red-500 { background: #ef4444; }
 
 /* ========== 3D 轮播样式 ========== */
 .shell {
@@ -350,19 +587,6 @@ function handleMouseLeave() {
   transform: rotateY(270deg) translateZ(12em);
 }
 
-@keyframes rotate {
-  0% {
-    transform: rotateY(0deg);
-  }
-  100% {
-    transform: rotateY(360deg);
-  }
-}
-
-.content:hover {
-  animation-play-state: paused;
-}
-
 .left,
 .right {
   display: flex;
@@ -375,7 +599,6 @@ function handleMouseLeave() {
   z-index: 1000;
   text-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
   transition: transform 0.2s ease;
-
 }
 
 .left {
@@ -427,7 +650,6 @@ function handleMouseLeave() {
   transform: translateY(-10em) translateX(40em);
   transition: all 0.4s ease;
 
-  // 顶部光晕
   &::after {
     content: "";
     position: absolute;
@@ -540,6 +762,28 @@ function handleMouseLeave() {
   .shell {
     transform: translateX(5em) translateY(8em);
   }
+
+  .accordion-container {
+    gap: 12px;
+    min-height: 240px;
+  }
+  .accordion-item {
+    padding: 18px 14px 12px;
+    border-radius: 16px;
+  }
+  .accordion-name {
+    font-size: 15px;
+  }
+  .accordion-expanded .accordion-name {
+    font-size: 18px;
+  }
+  .accordion-desc {
+    font-size: 20px;
+    line-height: 1.6;
+  }
+  .accordion-preview {
+    font-size: 20px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -598,6 +842,47 @@ function handleMouseLeave() {
     font-size: 1.5em;
     left: -2.5em;
     top: -3em;
+  }
+
+  .accordion-container {
+    flex-direction: column;
+    gap: 10px;
+    min-height: auto;
+  }
+  .accordion-item {
+    min-width: 100%;
+    padding: 16px 18px 12px;
+    border-radius: 14px;
+    flex: none;
+    max-height: 64px;
+    transition: max-height 0.5s ease, padding 0.5s ease;
+
+    &.accordion-expanded {
+      flex: none;
+      min-width: 100%;
+      max-height: 320px;
+      padding: 20px 18px 16px;
+    }
+  }
+  .accordion-header {
+    font-size: 16px;
+  }
+  .accordion-name {
+    font-size: 16px;
+  }
+  .accordion-expanded .accordion-name {
+    font-size: 18px;
+  }
+  .accordion-desc {
+    font-size: 20px;
+    line-height: 1.7;
+  }
+  .accordion-preview {
+    font-size: 20px;
+    margin-top: 8px;
+  }
+  .accordion-bar {
+    height: 3px;
   }
 }
 
@@ -663,6 +948,45 @@ function handleMouseLeave() {
     font-size: 1.2em;
     left: -2em;
     top: -2.5em;
+  }
+
+  .accordion-item {
+    padding: 12px 14px 10px;
+    max-height: 54px;
+    border-radius: 12px;
+
+    &.accordion-expanded {
+      max-height: 300px;
+      padding: 16px 14px 14px;
+    }
+  }
+  .accordion-header {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .accordion-name {
+    font-size: 14px;
+  }
+  .accordion-expanded .accordion-name {
+    font-size: 16px;
+  }
+  .accordion-desc {
+    font-size: 20px;
+    line-height: 1.6;
+  }
+  .accordion-preview {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .accordion-arrow {
+    font-size: 10px;
+  }
+  .accordion-tag {
+    font-size: 11px;
+    padding: 3px 12px;
+  }
+  .accordion-bar {
+    height: 3px;
   }
 }
 </style>
