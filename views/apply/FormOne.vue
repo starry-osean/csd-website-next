@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import { useToast } from 'vue-toastification'
 import { Form } from 'vee-validate'
 import { FormModel } from '~~/types'
 
-const hcaptChaToken = ref<string>('')
+const emailCode = ref('')
+const codeSending = ref(false)
+const codeCountdown = ref(0)
+const toast = useToast()
+let countdownTimer: ReturnType<typeof setInterval> | undefined
+
+
 const form = reactive<FormModel>({
   studentId: '',
   name: '',
@@ -15,8 +22,30 @@ const form = reactive<FormModel>({
   direction: '',
 })
 
-const { siteKey } = useRuntimeConfig().public
-const { handleSubmit, isLoading } = useSubmitForm(form, hcaptChaToken)
+const { handleSubmit, isLoading } = useSubmitForm(form, emailCode)
+
+async function sendEmailCode() {
+  console.log('form.email', form.email);
+  
+  if (!/^[^\s@]+@qq\.com$/i.test(form.email)) {
+    toast.warning('请先填写有效的 QQ 邮箱！')
+    return
+  }
+  codeSending.value = true
+  try {
+    await $fetch('/api/send-email-code', { method: 'POST', body: { email: form.email } })
+    toast.success('验证码已发送，请查收 QQ 邮箱！')
+    codeCountdown.value = 60
+    countdownTimer = setInterval(() => {
+      codeCountdown.value -= 1
+      if (codeCountdown.value <= 0 && countdownTimer) clearInterval(countdownTimer)
+    }, 1000)
+  } catch (error: any) {
+    toast.error(error?.data?.statusMessage || '验证码发送失败，请稍后重试')
+  } finally {
+    codeSending.value = false
+  }
+}
 
 
 </script>
@@ -63,6 +92,12 @@ const { handleSubmit, isLoading } = useSubmitForm(form, hcaptChaToken)
             :label="'邮箱'"
             :type="'text'"
           />
+        </div>
+        <div class="input-row">
+          <BaseInput v-model="emailCode" name="emailCode" rules="required" label="QQ邮箱验证码" type="text" />
+          <button type="button" :disabled="codeSending || codeCountdown > 0" class="submit" @click="sendEmailCode" style="display: flex;align-items: center;justify-content: center;height: 50px;margin-top: 35px;letter-spacing: 3px;">
+            {{ codeCountdown > 0 ? `${codeCountdown}秒后重试` : codeSending ? '发送中...' : '获取验证码' }}
+          </button>
         </div>
         <BaseCheckbox
           v-model="form.hadExperience"

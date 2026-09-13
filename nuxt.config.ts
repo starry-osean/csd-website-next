@@ -14,10 +14,11 @@ export default defineNuxtConfig({
   runtimeConfig: {
     apiBase: '',
     apiToken: '',
-    secretKey: '',
-    public: {
-      siteKey: '',
-    },
+    smtpHost: 'smtp.qq.com',
+    smtpPort: '465',
+    smtpUser: '',
+    smtpPassword: '',
+    smtpFrom: '',
   },
   build: {
     transpile: ['vue-toastification'],

@@ -1,47 +1,44 @@
-interface ReCaptchaResponse {
-  success: boolean;
-  challenge_ts: string;
-  hostname: string;
-  credit?: boolean;
-  'error-codes'?: string[];
-  score?: number;
-  score_reason?: string[];
-}
+import { normalizeEmail, verificationCodes } from '../utils/emailCode'
 
 const enrollsPost = defineEventHandler(async (event) => {
   const runtimeConfig = useRuntimeConfig()
-  const { apiBase, apiToken, secretKey } = runtimeConfig
+  const { apiBase, apiToken } = runtimeConfig
   const body = await readBody<{
     data: any
-    hcaptChaToken: string
+    emailCode: string
   }>(event)
 
-  const verifyRes: ReCaptchaResponse = await $fetch('https://api.hcaptcha.com/siteverify', {
+  const email = normalizeEmail(body?.data?.email)
+  const savedCode = verificationCodes.get(email)
+  if (
+    !body?.emailCode ||
+    !savedCode ||
+    savedCode.code !== body.emailCode.trim() ||
+    savedCode.expiresAt < Date.now()
+  ) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'QQ 邮箱验证码错误或已过期',
+    })
+  }
+
+
+  const data = {
+    ...body.data,
+    grade: String(body.data.grade),
+  }
+
+  verificationCodes.delete(email)
+
+  return await $fetch<unknown>(`${apiBase}/api/enrolls`, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Bearer ${apiToken}`,
     },
-    body: new URLSearchParams({
-      response: body.hcaptChaToken,
-      secret: secretKey,
-    }),
+    body: {
+      data: data,
+    },
   })
-
-  if (verifyRes.success) {  
-    const response = await $fetch<unknown>(`${apiBase}/api/enrolls`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-      },
-      body: {
-        data: body.data
-      },
-    })
-
-    return response
-  } else {
-    return verifyRes
-  }
 })
 
 export default enrollsPost
